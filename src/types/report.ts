@@ -284,3 +284,138 @@ export interface ProcessedDataset extends ParsedDataset {
 }
 
 export type PipelineResult = ProcessedDataset | UnreadableDataset
+
+/** Something the reader should know about a figure that is still shown. */
+export type Caution = Finding | DataIssue
+
+export type WithheldReason =
+  | 'conflicting-versions'
+  | 'figure-missing'
+  | 'figure-invalid'
+  | 'needs-verification'
+  | 'first-year'
+  | 'previous-year-missing'
+  | 'previous-revenue-not-positive'
+  | 'revenue-not-positive'
+
+export interface WithheldMetric {
+  status: 'withheld'
+  reason: WithheldReason
+  message: string
+  sources: SourceRef[]
+  /** The issues or findings behind the decision, when there are any. */
+  cautions: Caution[]
+}
+
+/** A derived value with its working, or the reason it is not shown. */
+export type Metric<T> =
+  | ({
+      status: 'available'
+      /** How the value was calculated, in words. */
+      calculation: string
+      sources: SourceRef[]
+      cautions: Caution[]
+    } & T)
+  | WithheldMetric
+
+export type AmountMetric = Metric<{ paise: number }>
+/** `percent` is unrounded. Round only for display. */
+export type PercentMetric = Metric<{ percent: number }>
+
+export type ProfitMovement =
+  | 'profit-grew'
+  | 'profit-fell'
+  | 'profit-unchanged'
+  | 'profit-to-loss'
+  | 'loss-to-profit'
+  | 'loss-widened'
+  | 'loss-narrowed'
+  | 'loss-unchanged'
+  | 'to-break-even'
+  | 'from-break-even'
+  | 'break-even-unchanged'
+
+/** `percent` exists only between two profits. Other movements are described in words. */
+export type ProfitChangeMetric = Metric<{ movement: ProfitMovement; percent: number | null }>
+
+export interface YearMetrics {
+  financialYear: FinancialYear
+  accounts: PeriodResolution<AccountsFiling>
+  revenue: AmountMetric
+  profit: AmountMetric
+  margin: PercentMetric
+  revenueGrowth: PercentMetric
+  profitChange: ProfitChangeMetric
+  findings: Finding[]
+}
+
+/** A generated sentence and the filings that support it. */
+export interface Claim {
+  text: string
+  sources: SourceRef[]
+}
+
+export interface TimelineEvent {
+  filing: Exclude<FilingRecord, AccountsFiling | AnnualReturnFiling>
+  /** May contain source text of any length. Render as text only. */
+  text: string
+  /** `filing-date` means the April–March year of the filing date was used by convention. */
+  placedBy: 'financial-year' | 'filing-date'
+  findings: Finding[]
+}
+
+/** A short secondary label for something notable in a year. */
+export interface Milestone extends Claim {
+  kind:
+    | 'accounts-revised'
+    | 'capital-raised'
+    | 'shares-allotted'
+    | 'directors-changed'
+    | 'incorporation'
+    | 'loan-registered'
+    | 'loan-repaid'
+  /** Problems with the filings behind the label. */
+  findings: Finding[]
+}
+
+export interface TimelineYear {
+  kind: 'year'
+  financialYear: FinancialYear
+  /** A few words, always visible. */
+  headline: Claim
+  /** The figures behind the headline, for the expanded view. */
+  detail: Claim
+  /** Most prominent first. */
+  milestones: Milestone[]
+  /** Null when no accounts cover this year. */
+  metrics: YearMetrics | null
+  annualReturn: PeriodResolution<AnnualReturnFiling> | null
+  events: TimelineEvent[]
+  findings: Finding[]
+}
+
+/** Consecutive years with no filings at all, kept as one range. */
+export interface TimelineGap {
+  kind: 'gap'
+  from: FinancialYear
+  to: FinancialYear
+  yearCount: number
+  headline: Claim
+  detail: Claim
+}
+
+export interface SummaryClaim extends Claim {
+  topic: 'coverage' | 'latest' | 'trend' | 'losses' | 'verification'
+}
+
+export interface Insights {
+  companyName: string | null
+  /** Oldest first. Only years that have accounts. */
+  years: YearMetrics[]
+  /** The most recent year with a usable revenue or profit. */
+  latest: YearMetrics | null
+  timeline: (TimelineYear | TimelineGap)[]
+  /** Records that cannot be placed in any year. */
+  unplaced: FilingRecord[]
+  summary: SummaryClaim[]
+}

@@ -1,3 +1,4 @@
+import { deriveInsights } from '../src/insights/deriveInsights'
 import { processFilings } from '../src/data/processFilings'
 import type { OutlierFinding, OutlierThresholds, ProcessedDataset } from '../src/types/report'
 
@@ -60,3 +61,20 @@ export function outliersIn(
     (finding) => finding.code === 'unusual-figure',
   )
 }
+
+/** Insights for consecutive years from FY 2010-11, given as [revenue, profit] in lakhs. */
+export const insightsFor = (...years: ([unknown, unknown] | null)[]) =>
+  deriveInsights(
+    processRecords(
+      ...years.flatMap((figures, offset) =>
+        figures
+          ? [
+              accounts(`Y${offset}`, `${2010 + offset}-${11 + offset}`, {
+                revenue: figures[0],
+                profit: figures[1],
+              }),
+            ]
+          : [],
+      ),
+    ),
+  )

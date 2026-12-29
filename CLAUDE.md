@@ -49,6 +49,7 @@ Never hardcode these facts into application logic. Verify them in tests.
 
 - FileSure header, concise business summary with dated KPIs, aligned revenue and profit charts, interactive timeline, then data quality and sources. Disclose that the company and figures are fictional. Surface important warnings beside affected figures.
 - Use explicit labels such as FY 2021–22. On mobile reduce tick density and retain full accessible labels. Break lines at gaps and around suspect points. Show a zero baseline, negative profits, revised figures and a table alternative.
+- Give each year a short generated headline of three to seven words that states its most important supported fact. Put figures and caveats in expandable detail. Show capital raised, director changes and revised accounts as secondary milestone labels, ahead of incorporation and loan labels.
 - Keep every year's headline visible. Desktop uses a year list beside selected details. Mobile expands details inline. Selecting a chart year opens its timeline entry. Link warnings to explanations and claims to original filings.
 - Follow supplied wireframes where available. The FileSure header, full FY labels and KPI period override older mockups. Use DM Sans headings, Inter body, tabular figures, warm white #FAFBF9, navy #142B37, teal #006E61, mint #EFF8F4, amber #965300 and loss red #BD4741.
 - Use an 8px spacing scale, 1060px content width, subtle transitions and reduced-motion support. Support keyboard, touch, visible focus, long text and non-color cues. Check 320, 390, 768, 1280 and 1440px widths.

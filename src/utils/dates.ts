@@ -47,3 +47,9 @@ export function financialYearStarting(startYear: number): FinancialYear {
   const end = String((startYear + 1) % 100).padStart(2, '0')
   return { startYear, key: `${start}-${end}`, label: `FY ${start}–${end}` }
 }
+
+/** The April–March year containing a date. A grouping convention, not evidence of when it applied. */
+export function financialYearContaining({ iso }: FilingDate): FinancialYear {
+  const [year, month] = iso.split('-').map(Number)
+  return financialYearStarting((year ?? 0) - ((month ?? 0) >= 4 ? 0 : 1))
+}
