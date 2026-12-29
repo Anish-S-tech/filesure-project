@@ -4,7 +4,7 @@ coverage
 package-lock.json
 
 # Source data and project instructions stay byte-for-byte as supplied
-filings.json
+public/filings.json
 tests/fixtures
 CLAUDE.md
 .claude
