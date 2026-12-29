@@ -41,3 +41,9 @@ export function parseFinancialYear(text: string): FinancialYear | null {
   if (startYear < 1 || Number(end) !== (startYear + 1) % 100) return null
   return { startYear, key: text, label: `FY ${start}–${end}` }
 }
+
+export function financialYearStarting(startYear: number): FinancialYear {
+  const start = String(startYear).padStart(4, '0')
+  const end = String((startYear + 1) % 100).padStart(2, '0')
+  return { startYear, key: `${start}-${end}`, label: `FY ${start}–${end}` }
+}

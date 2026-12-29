@@ -87,9 +87,10 @@ export interface FinancialYear {
  * Analysis a record must be left out of, although its reported values stay visible.
  * - `period`: anything that needs to know which financial year the record covers.
  * - `revenue-growth`: revenue comparisons with a neighboring year. Profit growth is unaffected.
+ * - `profit-growth`: profit comparisons with a neighboring year.
  * - `margin`: profit as a share of revenue.
  */
-export type AnalysisScope = 'period' | 'revenue-growth' | 'margin'
+export type AnalysisScope = 'period' | 'revenue-growth' | 'profit-growth' | 'margin'
 
 export interface AnalysisExclusion {
   scope: AnalysisScope
@@ -188,3 +189,98 @@ export interface UnreadableDataset {
 }
 
 export type DatasetResult = ParsedDataset | UnreadableDataset
+
+/** Records whose ID and normalized content all match. `kept` is counted; `copies` are audit only. */
+export interface DuplicateGroup {
+  kept: FilingRecord
+  copies: FilingRecord[]
+}
+
+/**
+ * How one financial year's filings were settled.
+ * - `single`: one filing.
+ * - `revised`: an explicit revision replaced the others.
+ * - `agreeing`: several filings report the same figures.
+ * - `conflict`: the figures disagree with no clear revision, so nothing is selected.
+ */
+export interface PeriodResolution<T extends AccountsFiling | AnnualReturnFiling> {
+  financialYear: FinancialYear
+  status: 'single' | 'revised' | 'agreeing' | 'conflict'
+  selected: T | null
+  /** Every distinct filing for the year in source order, including superseded ones. */
+  versions: T[]
+}
+
+export interface ResolvedFilings {
+  /** Records left after removing exact duplicates, in source order. */
+  records: FilingRecord[]
+  duplicates: DuplicateGroup[]
+  /** Sorted by year. Filings without a valid year stay in `records` only. */
+  accounts: PeriodResolution<AccountsFiling>[]
+  annualReturns: PeriodResolution<AnnualReturnFiling>[]
+}
+
+interface FindingBase {
+  /** States what was observed and what it does not prove. Never contains source text. */
+  message: string
+  sources: SourceRef[]
+}
+
+export interface FilingFinding extends FindingBase {
+  code:
+    | 'duplicate-filing'
+    | 'conflicting-id'
+    | 'loan-repaid-before-registered'
+    | 'loan-repayment-unmatched'
+}
+
+export interface PeriodFinding extends FindingBase {
+  code: 'revised-filing' | 'agreeing-versions' | 'conflicting-versions'
+  filingKind: 'accounts' | 'annual-return'
+  financialYear: FinancialYear
+}
+
+/** A run of years without accounts, kept as a range so extreme spans cost nothing. */
+export interface MissingAccountsFinding extends FindingBase {
+  code: 'missing-accounts'
+  from: FinancialYear
+  to: FinancialYear
+  yearCount: number
+  /** Accounts with no valid year. One of them might belong in this gap. */
+  unplaced: SourceRef[]
+}
+
+export interface OutlierThresholds {
+  /** How many times larger or smaller than its neighbors a figure must be. */
+  minimumRatio: number
+  /** How close to its neighbors a figure must land for a unit mix-up to be mentioned. */
+  unitFitRatio: number
+  /** The furthest year that may be used for comparison. */
+  maximumYearsApart: number
+}
+
+/** A figure far out of line with nearby years. The reported value is never changed. */
+export interface OutlierFinding extends FindingBase {
+  code: 'unusual-figure'
+  /** The source field in question. */
+  path: 'revenue' | 'profit'
+  financialYear: FinancialYear
+  direction: 'lower' | 'higher'
+  /** `low` when there is one neighbor or profit stands alone, `high` when both fields agree. */
+  confidence: 'low' | 'medium' | 'high'
+  comparisons: { financialYear: FinancialYear; source: SourceRef; ratio: number }[]
+  /** Units that would bring the figure in line. A question to check, not a correction. */
+  fittingUnits: MoneyUnit[]
+  thresholds: OutlierThresholds
+  /** Calculations that must not use this year. */
+  withheld: Exclude<AnalysisScope, 'period'>[]
+}
+
+export type Finding = FilingFinding | PeriodFinding | MissingAccountsFinding | OutlierFinding
+
+export interface ProcessedDataset extends ParsedDataset {
+  resolved: ResolvedFilings
+  findings: Finding[]
+}
+
+export type PipelineResult = ProcessedDataset | UnreadableDataset
