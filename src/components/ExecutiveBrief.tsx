@@ -63,7 +63,7 @@ function formatRupeesKept(percent: number): string {
   return `Kept ₹${abs.toFixed(2)} per ₹100 of sales`
 }
 
-/** Formats the latest-year headline without assuming positive profit. */
+/** Formats the latest-year headline in plain language without assuming positive profit. */
 function buildLatestLeadText(insights: Insights): string | null {
   const latest = insights.latest
   if (!latest) return null
@@ -76,23 +76,23 @@ function buildLatestLeadText(insights: Insights): string | null {
   )
 
   const parts: string[] = []
-  if (rev) parts.push(`sales were ${rev}`)
+  if (rev) parts.push(`brought in ${rev} in sales`)
   if (prof !== null) {
-    if (prof > 0) parts.push(`profit was ${formatMoney(prof)}`)
-    else if (prof < 0) parts.push(`the loss was ${formatMoney(Math.abs(prof))}`)
-    else parts.push(`the company broke even`)
+    if (prof > 0) parts.push(`made ${formatMoney(prof)} in profit`)
+    else if (prof < 0) parts.push(`lost ${formatMoney(Math.abs(prof))}`)
+    else parts.push(`broke even`)
   }
   if (parts.length === 0) return null
 
   const marginClause =
     margin !== null
       ? margin >= 0
-        ? ` — keeping ₹${Math.abs(margin).toFixed(2)} of every ₹100 in sales`
-        : ` — losing ₹${Math.abs(margin).toFixed(2)} for every ₹100 in sales`
+        ? ` — keeping ₹${Math.abs(margin).toFixed(2)} out of every ₹100 sold`
+        : ` — losing ₹${Math.abs(margin).toFixed(2)} for every ₹100 sold`
       : ''
 
-  return `In ${latest.financialYear.label}, the most recent year with usable figures, ${parts.join(' and ')}${marginClause}.${
-    isUncertain ? ' These figures need checking before drawing conclusions.' : ''
+  return `In ${latest.financialYear.label}, the business ${parts.join(' and ')}${marginClause}.${
+    isUncertain ? ' Please double-check these figures before relying on them.' : ''
   }`
 }
 
@@ -129,11 +129,11 @@ function buildStoryBeats(dataset: ProcessedDataset, insights: Insights): StoryBe
       validDirectors.length === 0
         ? ''
         : validDirectors.length === 1
-          ? ` with ${validDirectors[0]} listed as initial director`
+          ? ` with ${validDirectors[0]} listed as first director`
           : validDirectors.length === 2
-            ? ` with ${validDirectors[0]} and ${validDirectors[1]} listed as initial directors`
-            : ` with ${formatCount(validDirectors.length)} initial directors listed`
-    startText = `Incorporated${when ? ` in ${when}` : ''}${directorPhrase}${capital ? ` and ${capital} in initial capital` : ''}.`
+            ? ` with ${validDirectors[0]} and ${validDirectors[1]} listed as first directors`
+            : ` with ${formatCount(validDirectors.length)} first directors listed`
+    startText = `Started${when ? ` in ${when}` : ''}${directorPhrase}${capital ? ` and ${capital} in starting capital` : ''}.`
   }
 
   // Beat 2: Growth & key business filings
@@ -149,14 +149,16 @@ function buildStoryBeats(dataset: ProcessedDataset, insights: Insights): StoryBe
   if (fundingFilings.length > 0) {
     const firstFunding = fundingFilings[0]!
     if (firstFunding.kind === 'share-allotment' && firstFunding.raised.status === 'valid') {
-      extraParts.push(`raised ${formatMoney(firstFunding.raised.value.paise)} via share allotment`)
+      extraParts.push(
+        `raised ${formatMoney(firstFunding.raised.value.paise)} by issuing new shares`,
+      )
       growthSources.push(firstFunding.source)
     }
   }
   if (loanRegs.length > 0) {
     const firstLoan = loanRegs[0]!
     if (firstLoan.kind === 'loan-registered' && firstLoan.amount.status === 'valid') {
-      extraParts.push(`registered a ${formatMoney(firstLoan.amount.value.paise)} loan`)
+      extraParts.push(`recorded a ${formatMoney(firstLoan.amount.value.paise)} loan`)
       growthSources.push(firstLoan.source)
     }
   }
@@ -166,10 +168,10 @@ function buildStoryBeats(dataset: ProcessedDataset, insights: Insights): StoryBe
   }
 
   const growthText = trendClaim
-    ? `${trendClaim.text.replaceAll('Reported revenue', 'Reported sales')}${
+    ? `${trendClaim.text.replaceAll('Reported revenue', 'Sales')}${
         extraParts.length > 0 ? ` Other filings show it ${extraParts.join(' and ')}.` : ''
       }`
-    : 'Not enough comparable accounts were provided to describe growth.'
+    : 'There are not enough comparable accounts here to show growth.'
 
   // Beat 3: Losses & missing accounts (preserving uncertainty about return-to-profit timing)
   const lossClaim = insights.summary.find((c) => c.topic === 'losses')
@@ -181,10 +183,18 @@ function buildStoryBeats(dataset: ProcessedDataset, insights: Insights): StoryBe
   const gapText =
     gapFinding && gapFinding.code === 'missing-accounts'
       ? gapFinding.yearCount === 1
-        ? ` No accounts were supplied for ${gapFinding.from.label}.`
-        : ` No accounts were supplied for ${gapFinding.from.label} to ${gapFinding.to.label}.`
+        ? ` ${gapFinding.from.label} has no accounts in this file.`
+        : ` ${gapFinding.from.label} to ${gapFinding.to.label} have no accounts in this file.`
       : ''
-  const lossText = `${lossClaim ? lossClaim.text : 'No loss years appear in the supplied accounts.'}${gapText}`
+  const plainLossText = lossClaim
+    ? lossClaim.text
+        .replace('Losses were reported for', 'It lost money in')
+        .replace(
+          'The year of the return to profit cannot be confirmed from these filings.',
+          'We cannot confirm the exact year it returned to profit.',
+        )
+    : 'No loss years appear in the supplied accounts.'
+  const lossText = `${plainLossText}${gapText}`
 
   // Beat 4: Items to double-check (never assuming two loan records are the same loan)
   const verificationClaim = insights.summary.find((c) => c.topic === 'verification')
@@ -204,10 +214,10 @@ function buildStoryBeats(dataset: ProcessedDataset, insights: Insights): StoryBe
   }
   if (loanTiming) {
     checkParts.push(
-      'A loan repayment is dated before a registration with the same lender and amount — they are not confirmed to be the same loan.',
+      'A loan repayment is dated before a loan record with the same lender and amount. We cannot confirm they are the same loan.',
     )
   } else if (loanUnmatched) {
-    checkParts.push('A loan repayment has no earlier covering loan registration in these filings.')
+    checkParts.push('A loan repayment has no earlier loan record matching it in these filings.')
   }
   if (checkParts.length === 0 && revisedFinding && revisedFinding.code === 'revised-filing') {
     checkParts.push(
@@ -275,7 +285,10 @@ export function ExecutiveBrief({
       ? lastAccounts.financialYear.startYear - firstAccounts.financialYear.startYear + 1
       : 0
 
-  const gapCount = dataset.findings.filter((finding) => finding.code === 'missing-accounts').length
+  const missingYearCount = dataset.findings.reduce(
+    (sum, finding) => (finding.code === 'missing-accounts' ? sum + finding.yearCount : sum),
+    0,
+  )
   const outlierCount = dataset.findings.filter(
     (finding) => finding.code === 'unusual-figure',
   ).length
@@ -304,7 +317,7 @@ export function ExecutiveBrief({
     <section
       id="brief"
       aria-labelledby="company-heading"
-      className="bg-[var(--color-sheet)] border-b border-[var(--color-rule)]"
+      className="scroll-mt-14 bg-[var(--color-sheet)] border-b border-[var(--color-rule)]"
     >
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-5 sm:pt-7">
         {/* Compact orientation line */}
@@ -318,7 +331,7 @@ export function ExecutiveBrief({
             <span aria-hidden="true">·</span>
             <span className="font-mono text-[11.5px] tabular-nums">
               {firstAccounts && lastAccounts
-                ? `${firstAccounts.financialYear.label} – ${lastAccounts.financialYear.label}`
+                ? `${firstAccounts.financialYear.label} to ${lastAccounts.financialYear.label}`
                 : 'No dated accounts'}
             </span>
             <span aria-hidden="true">·</span>
@@ -379,9 +392,11 @@ export function ExecutiveBrief({
                   </p>
                   <p
                     className={`mt-1 font-editorial text-[30px] leading-none font-medium tabular-nums ${
-                      latest?.profit.status === 'available' && latest.profit.paise < 0
-                        ? 'text-[var(--color-loss)]'
-                        : 'text-[var(--color-profit)]'
+                      latest?.profit.status !== 'available'
+                        ? 'text-[var(--color-ink-faint)]'
+                        : latest.profit.paise < 0
+                          ? 'text-[var(--color-loss)]'
+                          : 'text-[var(--color-profit)]'
                     }`}
                   >
                     {latest?.profit.status === 'available' ? formatMoney(latest.profit.paise) : '—'}
@@ -404,7 +419,9 @@ export function ExecutiveBrief({
                     {formatCount(yearSpan || insights.years.length)}
                   </p>
                   <p className="mt-1 text-[11.5px] text-[var(--color-ink-faint)]">
-                    {gapCount > 0 ? `${formatCount(gapCount)} year missing` : 'No gaps'}
+                    {missingYearCount > 0
+                      ? `${formatCount(missingYearCount)} ${missingYearCount === 1 ? 'year' : 'years'} missing`
+                      : 'No gaps'}
                     {outlierCount > 0 ? ` · ${formatCount(outlierCount)} to check` : ''}
                   </p>
                 </div>

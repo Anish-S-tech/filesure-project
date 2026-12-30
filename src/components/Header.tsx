@@ -42,6 +42,7 @@ export function Header({ onOpenSources, rawCount }: HeaderProps) {
         <button
           type="button"
           onClick={onOpenSources}
+          aria-haspopup="dialog"
           className="inline-flex items-center gap-2 px-4 py-1.5 text-[13px] font-medium bg-[var(--color-carbon)] text-[var(--color-carbon-ink)] hover:bg-[var(--color-brand-strong)] surface-transition whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span>Filings</span>

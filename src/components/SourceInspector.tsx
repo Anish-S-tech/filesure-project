@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 import { Check, Copy, Search, X } from 'lucide-react'
 import type { FilingRecord, ProcessedDataset, RejectedRecord } from '../types/report'
 import { formatMoney } from '../utils/format'
@@ -187,6 +193,9 @@ function SourceInspectorPanel({
   const [query, setQuery] = useState('')
   const [copied, setCopied] = useState(false)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const dialogPanelRef = useRef<HTMLDivElement>(null)
+  const copyTimerRef = useRef<number | null>(null)
+  const tabRefs = useRef<Partial<Record<InspectorTab, HTMLButtonElement | null>>>({})
 
   const allRecords = useMemo<AnyRecord[]>(
     () => [...dataset.records, ...dataset.rejected].sort((a, b) => a.source.index - b.source.index),
@@ -201,11 +210,45 @@ function SourceInspectorPanel({
   useEffect(() => {
     closeButtonRef.current?.focus()
 
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const panel = dialogPanelRef.current
+      if (!panel) return
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true')
+      if (focusable.length === 0) return
+      const first = focusable[0]!
+      const last = focusable[focusable.length - 1]!
+      const active = document.activeElement
+      if (event.shiftKey) {
+        if (active === first || !panel.contains(active)) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (active === last || !panel.contains(active)) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
   }, [onClose])
 
   const filteredRecords = allRecords.filter((record) => {
@@ -227,10 +270,33 @@ function SourceInspectorPanel({
     try {
       await navigator.clipboard.writeText(dataset.rawText)
       setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
     } catch {
       setCopied(false)
     }
+  }
+
+  const tabItems: { id: InspectorTab; label: string }[] = [
+    { id: 'record', label: 'Summary' },
+    { id: 'raw', label: 'Raw record' },
+    { id: 'all', label: `All filings (${allRecords.length})` },
+    { id: 'file', label: 'Full file' },
+  ]
+
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const idx = tabItems.findIndex((item) => item.id === tab)
+    if (idx === -1) return
+    let nextIdx = -1
+    if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabItems.length
+    else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabItems.length) % tabItems.length
+    else if (event.key === 'Home') nextIdx = 0
+    else if (event.key === 'End') nextIdx = tabItems.length - 1
+    if (nextIdx === -1) return
+    event.preventDefault()
+    const nextTab = tabItems[nextIdx]!.id
+    setTab(nextTab)
+    tabRefs.current[nextTab]?.focus()
   }
 
   return (
@@ -247,7 +313,10 @@ function SourceInspectorPanel({
         className="absolute inset-0 bg-[var(--color-carbon)]/50 animate-scrim-fade cursor-pointer"
       />
 
-      <div className="relative z-10 w-full max-w-[560px] h-full bg-[var(--color-canvas)] border-l border-[var(--color-carbon)] flex flex-col animate-drawer-slide">
+      <div
+        ref={dialogPanelRef}
+        className="relative z-10 w-full max-w-[560px] h-full bg-[var(--color-canvas)] border-l border-[var(--color-carbon)] flex flex-col animate-drawer-slide"
+      >
         {/* Matte carbon header bar matching the Financial Observatory */}
         <div className="px-6 py-4 bg-[var(--color-carbon)] text-white flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -279,21 +348,21 @@ function SourceInspectorPanel({
         <div
           role="tablist"
           aria-label="Inspector views"
+          onKeyDown={handleTabKeyDown}
           className="px-6 pt-3 border-b border-[var(--color-rule)] bg-[var(--color-sheet)] flex items-center gap-6 text-[13px] font-medium overflow-x-auto no-scrollbar"
         >
-          {(
-            [
-              { id: 'record', label: 'Summary' },
-              { id: 'raw', label: 'Raw record' },
-              { id: 'all', label: `All filings (${allRecords.length})` },
-              { id: 'file', label: 'Full file' },
-            ] as const
-          ).map((item) => (
+          {tabItems.map((item) => (
             <button
               key={item.id}
+              ref={(el) => {
+                tabRefs.current[item.id] = el
+              }}
+              id={`inspector-tab-${item.id}`}
               type="button"
               role="tab"
               aria-selected={tab === item.id}
+              aria-controls={`inspector-panel-${item.id}`}
+              tabIndex={tab === item.id ? 0 : -1}
               onClick={() => setTab(item.id)}
               className={`pb-2.5 border-b-[1.5px] whitespace-nowrap shrink-0 surface-transition cursor-pointer ${
                 tab === item.id
@@ -307,7 +376,17 @@ function SourceInspectorPanel({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+        <div
+          id={`inspector-panel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`inspector-tab-${tab}`}
+          className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+        >
+          {(tab === 'record' || tab === 'raw') && !currentRecord && (
+            <p className="py-10 text-center text-[13.5px] text-[var(--color-ink-faint)]">
+              No filings were supplied in this file.
+            </p>
+          )}
           {tab === 'record' && currentRecord && (
             <>
               <div className="pb-4 border-b border-[var(--color-rule-strong)]">

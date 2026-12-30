@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, RotateCcw } from 'lucide-react'
 import { CompanyJourney } from './components/CompanyJourney'
 import { DataAudit } from './components/DataAudit'
@@ -85,6 +85,43 @@ export default function App() {
   const [selectedYearOverride, setSelectedYearOverride] = useState<number | null>(null)
   const [inspectorOpen, setInspectorOpen] = useState(false)
   const [inspectedSourceIndex, setInspectedSourceIndex] = useState<number | null>(null)
+  const lastTriggerRef = useRef<HTMLElement | null>(null)
+  const wasInspectorOpenRef = useRef(false)
+
+  useEffect(() => {
+    const appName = 'FileSure'
+    if (report.status === 'loading') {
+      document.title = appName
+    } else if (report.status === 'ready') {
+      const companyName = report.insights.companyName?.trim()
+      document.title = companyName ? `${companyName} — ${appName}` : `Company Filings — ${appName}`
+    } else if (report.status === 'fetch-error' || report.status === 'unreadable') {
+      document.title = `Unable to load filings — ${appName}`
+    } else {
+      document.title = `No usable filings — ${appName}`
+    }
+  }, [report])
+
+  useEffect(() => {
+    if (wasInspectorOpenRef.current && !inspectorOpen) {
+      const trigger = lastTriggerRef.current
+      lastTriggerRef.current = null
+      if (trigger && trigger.isConnected) {
+        trigger.focus()
+      }
+    }
+    wasInspectorOpenRef.current = inspectorOpen
+  }, [inspectorOpen])
+
+  const captureTrigger = useCallback(() => {
+    if (
+      !wasInspectorOpenRef.current &&
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+    ) {
+      lastTriggerRef.current = document.activeElement
+    }
+  }, [])
 
   const handleSelectYear = useCallback((startYear: number, scrollToJourney = false) => {
     setSelectedYearOverride(startYear)
@@ -93,15 +130,20 @@ export default function App() {
     }
   }, [])
 
-  const handleInspectSource = useCallback((sourceIndex: number) => {
-    setInspectedSourceIndex(sourceIndex)
-    setInspectorOpen(true)
-  }, [])
+  const handleInspectSource = useCallback(
+    (sourceIndex: number) => {
+      captureTrigger()
+      setInspectedSourceIndex(sourceIndex)
+      setInspectorOpen(true)
+    },
+    [captureTrigger],
+  )
 
   const handleOpenAllSources = useCallback(() => {
+    captureTrigger()
     setInspectedSourceIndex(null)
     setInspectorOpen(true)
-  }, [])
+  }, [captureTrigger])
 
   const handleCloseInspector = useCallback(() => {
     setInspectorOpen(false)
@@ -163,7 +205,7 @@ export default function App() {
         {report.status === 'no-usable-records' && (
           <StatusMessage
             title="No usable records found"
-            description={`${formatCount(report.dataset.rejected.length)} record(s) were supplied, but none contained usable fields. Open Sources to review them.`}
+            description={`${formatCount(report.dataset.rejected.length)} record(s) were supplied, but none contained usable fields. Open Filings to review them.`}
             onRetry={report.retry}
           />
         )}

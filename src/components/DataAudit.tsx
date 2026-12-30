@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, FileWarning } from 'lucide-react'
 import type { DataIssue, Finding, Insights, ProcessedDataset, SourceRef } from '../types/report'
 import { SourceLinks } from './SourceLink'
@@ -158,6 +158,7 @@ export function DataAudit({ dataset, insights, onInspectSource }: DataAuditProps
     [items],
   )
   const [filter, setFilter] = useState<AuditCategory>('all')
+  const tabRefs = useRef<Partial<Record<AuditCategory, HTMLButtonElement | null>>>({})
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() =>
     defaultExpandedId ? new Set([defaultExpandedId]) : new Set(),
   )
@@ -188,11 +189,26 @@ export function DataAudit({ dataset, insights, onInspectSource }: DataAuditProps
       : []),
   ]
 
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const idx = tabs.findIndex((t) => t.id === filter)
+    if (idx === -1) return
+    let nextIdx = -1
+    if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length
+    else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length
+    else if (event.key === 'Home') nextIdx = 0
+    else if (event.key === 'End') nextIdx = tabs.length - 1
+    if (nextIdx === -1) return
+    event.preventDefault()
+    const nextTab = tabs[nextIdx]!.id
+    setFilter(nextTab)
+    tabRefs.current[nextTab]?.focus()
+  }
+
   return (
     <section
       id="audit"
       aria-labelledby="audit-heading"
-      className="bg-[var(--color-sheet)] border-t border-[var(--color-rule)] py-14 sm:py-18"
+      className="scroll-mt-14 bg-[var(--color-sheet)] border-t border-[var(--color-rule)] py-14 sm:py-18"
     >
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-5 border-b-[1.5px] border-[var(--color-ink)]">
@@ -215,6 +231,7 @@ export function DataAudit({ dataset, insights, onInspectSource }: DataAuditProps
           <div
             role="tablist"
             aria-label="Filter checks"
+            onKeyDown={handleTabKeyDown}
             className="flex items-center gap-5 overflow-x-auto no-scrollbar max-w-full shrink-0"
           >
             {tabs.map((tab) => {
@@ -222,9 +239,15 @@ export function DataAudit({ dataset, insights, onInspectSource }: DataAuditProps
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[tab.id] = el
+                  }}
+                  id={`audit-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls="audit-tabpanel"
+                  tabIndex={active ? 0 : -1}
                   onClick={() => setFilter(tab.id)}
                   className={`pb-2 text-[13px] font-medium border-b-[1.5px] surface-transition whitespace-nowrap shrink-0 cursor-pointer ${
                     active
@@ -240,92 +263,98 @@ export function DataAudit({ dataset, insights, onInspectSource }: DataAuditProps
           </div>
         </div>
 
-        {visible.length === 0 ? (
-          <div className="py-12 text-center text-[14px] text-[var(--color-ink-muted)] border-b border-[var(--color-rule)]">
-            Nothing to show in this group.
-          </div>
-        ) : (
-          <div className="divide-y divide-[var(--color-rule)] border-b border-[var(--color-rule-strong)]">
-            {visible.map((item) => {
-              const isOpen = expandedIds.has(item.id)
-              const Icon =
-                item.category === 'verification'
-                  ? AlertTriangle
-                  : item.category === 'resolved'
-                    ? CheckCircle2
-                    : item.category === 'gaps'
-                      ? Clock
-                      : FileWarning
+        <div id="audit-tabpanel" role="tabpanel" aria-labelledby={`audit-tab-${filter}`}>
+          {visible.length === 0 ? (
+            <div className="py-12 text-center text-[14px] text-[var(--color-ink-muted)] border-b border-[var(--color-rule)]">
+              Nothing to show in this group.
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--color-rule)] border-b border-[var(--color-rule-strong)]">
+              {visible.map((item) => {
+                const isOpen = expandedIds.has(item.id)
+                const Icon =
+                  item.category === 'verification'
+                    ? AlertTriangle
+                    : item.category === 'resolved'
+                      ? CheckCircle2
+                      : item.category === 'gaps'
+                        ? Clock
+                        : FileWarning
 
-              const accent =
-                item.category === 'verification'
-                  ? 'text-[var(--color-amber)]'
-                  : item.category === 'resolved'
-                    ? 'text-[var(--color-profit)]'
-                    : item.category === 'issues'
-                      ? 'text-[var(--color-loss)]'
-                      : 'text-[var(--color-ink-muted)]'
+                const accent =
+                  item.category === 'verification'
+                    ? 'text-[var(--color-amber)]'
+                    : item.category === 'resolved'
+                      ? 'text-[var(--color-profit)]'
+                      : item.category === 'issues'
+                        ? 'text-[var(--color-loss)]'
+                        : 'text-[var(--color-ink-muted)]'
 
-              return (
-                <article key={item.id} className={isOpen ? 'bg-[var(--color-canvas)]/70' : ''}>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => toggleExpanded(item.id)}
-                    className="w-full text-left py-4 px-2 sm:px-3 flex items-start sm:items-center gap-3 sm:gap-4 hover:bg-[var(--color-canvas)]/55 surface-transition cursor-pointer"
-                  >
-                    <Icon
-                      className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${accent}`}
-                      aria-hidden="true"
-                    />
-
-                    <div className="min-w-0 flex-1 flex flex-col lg:flex-row lg:items-baseline gap-0.5 lg:gap-3">
-                      <h3 className="text-[14.5px] font-medium text-[var(--color-ink)] leading-snug min-w-0 break-words">
-                        {item.title}
-                      </h3>
-                      <p className="text-[13px] text-[var(--color-ink-faint)] leading-snug lg:truncate">
-                        {item.summary}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span
-                        className={`hidden md:inline text-[12px] font-medium whitespace-nowrap ${accent}`}
-                      >
-                        {item.label}
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 text-[var(--color-ink-faint)] surface-transition shrink-0 ${
-                          isOpen ? 'rotate-180' : ''
-                        }`}
+                return (
+                  <article key={item.id} className={isOpen ? 'bg-[var(--color-canvas)]/70' : ''}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={`audit-detail-${item.id}`}
+                      onClick={() => toggleExpanded(item.id)}
+                      className="w-full text-left py-4 px-2 sm:px-3 flex items-start sm:items-center gap-3 sm:gap-4 hover:bg-[var(--color-canvas)]/55 surface-transition cursor-pointer"
+                    >
+                      <Icon
+                        className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${accent}`}
                         aria-hidden="true"
                       />
-                    </div>
-                  </button>
 
-                  {isOpen && (
-                    <div className="pb-5 pt-1 pl-9 pr-3 sm:pl-11 space-y-2.5 animate-folio-reveal">
-                      <p className="text-[14px] leading-[1.64] text-[var(--color-ink-muted)] max-w-[68ch]">
-                        {item.description}
-                      </p>
-                      {item.detail && (
-                        <p className="text-[12px] font-mono text-[var(--color-ink-faint)] leading-relaxed tabular-nums">
-                          {item.detail}
+                      <div className="min-w-0 flex-1 flex flex-col lg:flex-row lg:items-baseline gap-0.5 lg:gap-3">
+                        <h3 className="text-[14.5px] font-medium text-[var(--color-ink)] leading-snug min-w-0 break-words">
+                          {item.title}
+                        </h3>
+                        <p className="text-[13px] text-[var(--color-ink-faint)] leading-snug lg:truncate">
+                          {item.summary}
                         </p>
-                      )}
-                      {item.sources.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[12px] text-[var(--color-ink-faint)]">
-                          <span>Original filing:</span>
-                          <SourceLinks sources={item.sources} onInspect={onInspectSource} />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </article>
-              )
-            })}
-          </div>
-        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span
+                          className={`hidden md:inline text-[12px] font-medium whitespace-nowrap ${accent}`}
+                        >
+                          {item.label}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[var(--color-ink-faint)] surface-transition shrink-0 ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+
+                    {isOpen && (
+                      <div
+                        id={`audit-detail-${item.id}`}
+                        className="pb-5 pt-1 pl-9 pr-3 sm:pl-11 space-y-2.5 animate-folio-reveal"
+                      >
+                        <p className="text-[14px] leading-[1.64] text-[var(--color-ink-muted)] max-w-[68ch]">
+                          {item.description}
+                        </p>
+                        {item.detail && (
+                          <p className="text-[12px] font-mono text-[var(--color-ink-faint)] leading-relaxed tabular-nums break-words">
+                            {item.detail}
+                          </p>
+                        )}
+                        {item.sources.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[12px] text-[var(--color-ink-faint)]">
+                            <span>Original filing:</span>
+                            <SourceLinks sources={item.sources} onInspect={onInspectSource} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </div>
 
         {insights.unplaced.length > 0 && (
           <div className="mt-6 text-[13.5px] text-[var(--color-ink-muted)] flex flex-wrap items-center gap-x-3 gap-y-1.5">

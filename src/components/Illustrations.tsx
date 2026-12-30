@@ -102,12 +102,14 @@ export function AnnualSpineShelf({ timeline, selectedYear, onSelectYear }: Annua
 
   if (spines.length === 0) return null
 
-  const maxRev = Math.max(
+  const rawMaxRev = Math.max(
     ...spines
       .filter((s) => !s.isGap && s.revenuePaise !== null)
       .map((s) => Math.abs(s.revenuePaise!)),
-    1,
+    0,
   )
+  const hasPositiveScale = rawMaxRev > 0
+  const maxRev = hasPositiveScale ? rawMaxRev : 1
 
   const activeSpine =
     spines.find((s) => s.startYear === hoveredYear) ??
@@ -153,7 +155,7 @@ export function AnnualSpineShelf({ timeline, selectedYear, onSelectYear }: Annua
               className={`font-mono text-[15.5px] font-semibold tabular-nums leading-tight ${
                 activeSpine.isFlagged
                   ? 'text-[var(--color-amber)]'
-                  : activeSpine.isGap
+                  : activeSpine.isGap || activeSpine.revenuePaise === null
                     ? 'text-[var(--color-ink-faint)]'
                     : 'text-[var(--color-ink)]'
               }`}
@@ -182,7 +184,7 @@ export function AnnualSpineShelf({ timeline, selectedYear, onSelectYear }: Annua
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between"
+          className="pointer-events-none absolute inset-x-0 top-6 bottom-9 flex flex-col justify-between"
         >
           <div className="border-t border-dashed border-[var(--color-rule)]" />
           <div className="border-t border-dashed border-[var(--color-rule)]" />
@@ -192,13 +194,23 @@ export function AnnualSpineShelf({ timeline, selectedYear, onSelectYear }: Annua
         {spines.map((spine, idx) => {
           const isActive = activeSpine?.startYear === spine.startYear
           const isSelected = selectedYear === spine.startYear
-          const rawRatio = spine.revenuePaise !== null ? Math.abs(spine.revenuePaise) / maxRev : 0
-          const heightPct = spine.isGap ? 68 : Math.max(8, rawRatio * 100)
+          const hasNonZeroRevenue =
+            !spine.isGap && spine.revenuePaise !== null && spine.revenuePaise !== 0
+          const isNegativeRevenue =
+            !spine.isGap && spine.revenuePaise !== null && spine.revenuePaise < 0
+          const rawRatio =
+            hasPositiveScale && spine.revenuePaise !== null
+              ? Math.abs(spine.revenuePaise) / maxRev
+              : 0
+          const heightPct = spine.isGap ? 68 : rawRatio * 100
+          const isTinyBar = !spine.isGap && hasNonZeroRevenue && heightPct < 6
 
           const spineFill = spine.isGap
             ? 'bg-[var(--color-canvas)] border border-dashed border-[var(--color-rule-strong)]'
             : spine.isFlagged
-              ? 'bg-[var(--color-amber-wash)] border border-dashed border-[var(--color-amber-bright)]'
+              ? isTinyBar
+                ? 'bg-[var(--color-amber-bright)] border border-[var(--color-amber-bright)]'
+                : 'bg-[var(--color-amber-wash)] border border-dashed border-[var(--color-amber-bright)]'
               : isActive
                 ? 'bg-[var(--color-carbon)] border border-[var(--color-carbon)]'
                 : spine.isLoss
@@ -220,45 +232,59 @@ export function AnnualSpineShelf({ timeline, selectedYear, onSelectYear }: Annua
               onFocus={() => setHoveredYear(spine.startYear)}
               onBlur={() => setHoveredYear(null)}
               onClick={() => onSelectYear(spine.startYear, true)}
-              aria-label={`${spine.label}: ${spine.revenuePaise !== null ? `sales ${formatMoney(spine.revenuePaise)}` : 'no accounts supplied'}. ${spineStatusText(spine)}. Click to open this year.`}
+              aria-pressed={isSelected}
+              aria-label={`${spine.label}: ${
+                spine.revenuePaise !== null
+                  ? `${isNegativeRevenue ? 'negative sales' : 'sales'} ${formatMoney(spine.revenuePaise)}`
+                  : 'no accounts supplied'
+              }. ${spineStatusText(spine)}. Click to open this year.`}
               className="relative z-10 flex-1 h-full flex flex-col justify-end items-center group cursor-pointer focus-visible:outline-offset-4"
             >
               <div className="relative w-full flex-1 flex items-end justify-center pb-0.5">
-                <div
-                  className={`relative w-full max-w-[44px] surface-transition ${spineFill} ${
-                    isActive && !spine.isGap && !spine.isFlagged ? '-translate-y-1' : ''
-                  } ${
-                    !isActive && !spine.isGap && !spine.isFlagged
-                      ? 'opacity-82 group-hover:opacity-100'
-                      : ''
-                  }`}
-                  style={{ height: `${heightPct}%` }}
-                >
-                  {spine.isRevised && !spine.isGap && (
-                    <span
-                      aria-hidden="true"
-                      className="w-2 h-2 rotate-45 bg-[var(--color-sheet)] border-[1.5px] border-[var(--color-brand)] absolute -top-1.5 left-1/2 -translate-x-1/2"
-                    />
-                  )}
+                {spine.isGap || hasNonZeroRevenue ? (
+                  <div
+                    className={`relative w-full max-w-[44px] surface-transition ${spineFill} ${
+                      isActive && !spine.isGap && !spine.isFlagged && !isTinyBar
+                        ? '-translate-y-1'
+                        : ''
+                    } ${
+                      !isActive && !spine.isGap && !spine.isFlagged
+                        ? 'opacity-82 group-hover:opacity-100'
+                        : ''
+                    }`}
+                    style={{
+                      height: `${heightPct}%`,
+                      minHeight: hasNonZeroRevenue ? '2px' : undefined,
+                    }}
+                  >
+                    {spine.isRevised && !spine.isGap && (
+                      <span
+                        aria-hidden="true"
+                        className="w-2 h-2 rotate-45 bg-[var(--color-sheet)] border-[1.5px] border-[var(--color-brand)] absolute -top-1.5 left-1/2 -translate-x-1/2"
+                      />
+                    )}
 
-                  {spine.isGap && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0 flex items-center justify-center overflow-hidden"
-                    >
-                      <span className="font-mono text-[8.5px] tracking-[0.01em] text-[var(--color-ink-faint)] -rotate-90 whitespace-nowrap select-none">
-                        No accounts
+                    {spine.isGap && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 flex items-center justify-center overflow-hidden"
+                      >
+                        <span className="font-mono text-[8.5px] tracking-[0.01em] text-[var(--color-ink-faint)] -rotate-90 whitespace-nowrap select-none">
+                          No accounts
+                        </span>
                       </span>
-                    </span>
-                  )}
+                    )}
 
-                  {spine.isFlagged && (
-                    <span
-                      aria-hidden="true"
-                      className="w-1.5 h-1.5 rounded-full bg-[var(--color-amber)] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-                    />
-                  )}
-                </div>
+                    {spine.isFlagged && (
+                      <span
+                        aria-hidden="true"
+                        className={`w-1.5 h-1.5 rounded-full bg-[var(--color-amber)] absolute left-1/2 -translate-x-1/2 ${
+                          isTinyBar ? '-top-2.5' : 'top-1/2 -translate-y-1/2'
+                        }`}
+                      />
+                    )}
+                  </div>
+                ) : null}
               </div>
 
               {/* Quiet profit/loss sign marker directly on baseline */}
@@ -322,7 +348,9 @@ export function AnnualSpineShelf({ timeline, selectedYear, onSelectYear }: Annua
             No accounts
           </span>
         </span>
-        <span className="font-mono tabular-nums">Peak {formatMoney(maxRev)}</span>
+        {hasPositiveScale && (
+          <span className="font-mono tabular-nums">Peak {formatMoney(maxRev)}</span>
+        )}
       </figcaption>
     </figure>
   )

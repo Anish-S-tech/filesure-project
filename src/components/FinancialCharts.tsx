@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Area,
   Bar,
@@ -503,8 +503,9 @@ function RevenueDot({ cx, cy, payload, selectedYear, kind }: CustomDotProps) {
 }
 
 function formatAxisMoney(value: number): string {
-  if (value === 0) return '₹0'
-  return formatMoney(value).replace(/\.00(?= )/, '')
+  const rounded = Math.round(value)
+  if (rounded === 0) return '₹0'
+  return formatMoney(rounded).replace(/\.00(?= )/, '')
 }
 
 function handleChartClick(
@@ -526,6 +527,8 @@ export function FinancialCharts({
 }: FinancialChartsProps) {
   const [viewMode, setViewMode] = useState<'charts' | 'table'>('charts')
   const { ref: salesWrapRef, width: salesWrapWidth } = useChartContainerWidth()
+  const chartsTabRef = useRef<HTMLButtonElement>(null)
+  const tableTabRef = useRef<HTMLButtonElement>(null)
   const points = useMemo(() => buildChartSeries(insights), [insights])
   const layout = useMemo(
     () => computeChartLayout(salesWrapWidth, points.length),
@@ -534,17 +537,41 @@ export function FinancialCharts({
 
   const selectedPoint = points.find((point) => point.startYear === selectedYear) ?? null
   const gapPoints = points.filter((point) => point.isGap)
+  const hasNegativeRevenue = points.some(
+    (point) => point.revenuePaise !== null && point.revenuePaise < 0,
+  )
   const timelineYears = insights.timeline.filter(
     (entry): entry is TimelineYear => entry.kind === 'year',
   )
 
   const xKey = layout.xKey
 
+  const handleViewTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.key === 'ArrowRight' ||
+      event.key === 'ArrowLeft' ||
+      event.key === 'Home' ||
+      event.key === 'End'
+    ) {
+      event.preventDefault()
+      const next =
+        event.key === 'Home'
+          ? 'charts'
+          : event.key === 'End'
+            ? 'table'
+            : viewMode === 'charts'
+              ? 'table'
+              : 'charts'
+      setViewMode(next)
+      ;(next === 'charts' ? chartsTabRef : tableTabRef).current?.focus()
+    }
+  }
+
   return (
     <section
       id="financials"
       aria-labelledby="financials-heading"
-      className="bg-[var(--color-carbon)] text-[var(--color-carbon-ink)] py-12 sm:py-16"
+      className="scroll-mt-14 bg-[var(--color-carbon)] text-[var(--color-carbon-ink)] py-12 sm:py-16"
     >
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--color-carbon-rule)]">
@@ -567,12 +594,17 @@ export function FinancialCharts({
           <div
             role="tablist"
             aria-label="Financial view mode"
+            onKeyDown={handleViewTabKeyDown}
             className="flex items-center gap-6 self-start sm:self-auto shrink-0"
           >
             <button
+              ref={chartsTabRef}
+              id="financials-tab-charts"
               type="button"
               role="tab"
               aria-selected={viewMode === 'charts'}
+              aria-controls="financials-panel-charts"
+              tabIndex={viewMode === 'charts' ? 0 : -1}
               onClick={() => setViewMode('charts')}
               className={`pb-2 text-[13.5px] font-medium border-b-[1.5px] surface-transition cursor-pointer whitespace-nowrap ${
                 viewMode === 'charts'
@@ -583,9 +615,13 @@ export function FinancialCharts({
               Visual charts
             </button>
             <button
+              ref={tableTabRef}
+              id="financials-tab-table"
               type="button"
               role="tab"
               aria-selected={viewMode === 'table'}
+              aria-controls="financials-panel-table"
+              tabIndex={viewMode === 'table' ? 0 : -1}
               onClick={() => setViewMode('table')}
               className={`pb-2 text-[13.5px] font-medium border-b-[1.5px] surface-transition cursor-pointer whitespace-nowrap ${
                 viewMode === 'table'
@@ -599,7 +635,7 @@ export function FinancialCharts({
         </div>
 
         {viewMode === 'charts' ? (
-          <div>
+          <div id="financials-panel-charts" role="tabpanel" aria-labelledby="financials-tab-charts">
             {/* Clear legend + direct jump to selected year's story */}
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5 border-b border-[var(--color-carbon-rule)] text-[12px] text-[var(--color-carbon-muted)]">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
@@ -766,6 +802,7 @@ export function FinancialCharts({
                         axisLine={false}
                         tickLine={false}
                         width={layout.yWidth}
+                        domain={hasNegativeRevenue ? ['auto', 'auto'] : [0, 'auto']}
                         tickFormatter={formatAxisMoney}
                         tick={{
                           fontSize: layout.yFontSize,
@@ -865,11 +902,13 @@ export function FinancialCharts({
                     </p>
                     <p
                       className={`font-mono text-[21px] font-medium tabular-nums ${
-                        selectedPoint.hasProfitCaution
-                          ? 'text-[var(--color-amber-dark)]'
-                          : selectedPoint.profitIsLoss
-                            ? 'text-[var(--color-loss-dark)]'
-                            : 'text-[var(--color-profit-dark)]'
+                        selectedPoint.profitPaise === null
+                          ? 'text-[var(--color-carbon-faint)]'
+                          : selectedPoint.hasProfitCaution
+                            ? 'text-[var(--color-amber-dark)]'
+                            : selectedPoint.profitIsLoss
+                              ? 'text-[var(--color-loss-dark)]'
+                              : 'text-[var(--color-profit-dark)]'
                       }`}
                     >
                       {selectedPoint.profitPaise !== null
@@ -952,6 +991,10 @@ export function FinancialCharts({
                         axisLine={false}
                         tickLine={false}
                         width={layout.yWidth}
+                        domain={[
+                          (dataMin: number) => Math.min(0, dataMin),
+                          (dataMax: number) => Math.max(0, dataMax),
+                        ]}
                         tickFormatter={formatAxisMoney}
                         tick={{
                           fontSize: layout.yFontSize,
@@ -1044,6 +1087,7 @@ export function FinancialCharts({
                   <button
                     key={startYear}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => onSelectYear(startYear, false)}
                     className={`font-mono text-[11.5px] px-2.5 py-1.5 border-b-[1.5px] surface-transition whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                       isSelected
@@ -1062,7 +1106,12 @@ export function FinancialCharts({
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto pt-4">
+          <div
+            id="financials-panel-table"
+            role="tabpanel"
+            aria-labelledby="financials-tab-table"
+            className="overflow-x-auto pt-4"
+          >
             <table className="w-full text-left border-collapse min-w-[760px]">
               <thead>
                 <tr className="border-b border-[#543D6B] text-[12px] font-medium text-[var(--color-carbon-muted)]">
@@ -1105,13 +1154,25 @@ export function FinancialCharts({
                         scope="row"
                         className="py-3.5 pr-4 font-mono text-[12.5px] font-medium text-white tabular-nums whitespace-nowrap"
                       >
-                        {point.label}
+                        <button
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onSelectYear(point.startYear, false)
+                          }}
+                          className="text-left hover:text-[var(--color-brand-dark)] surface-transition cursor-pointer"
+                        >
+                          {point.label}
+                        </button>
                       </th>
                       <td
                         className={`py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
-                          point.hasRevenueCaution
-                            ? 'text-[var(--color-amber-dark)] font-medium'
-                            : 'text-[var(--color-carbon-ink)]'
+                          point.revenuePaise === null
+                            ? 'text-[var(--color-carbon-faint)]'
+                            : point.hasRevenueCaution
+                              ? 'text-[var(--color-amber-dark)] font-medium'
+                              : 'text-[var(--color-carbon-ink)]'
                         }`}
                       >
                         {point.revenuePaise !== null ? formatMoney(point.revenuePaise) : '—'}
@@ -1127,11 +1188,13 @@ export function FinancialCharts({
                       </td>
                       <td
                         className={`py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap ${
-                          point.hasProfitCaution
-                            ? 'text-[var(--color-amber-dark)] font-medium'
-                            : point.profitIsLoss
-                              ? 'text-[var(--color-loss-dark)] font-medium'
-                              : 'text-[var(--color-profit-dark)] font-medium'
+                          point.profitPaise === null
+                            ? 'text-[var(--color-carbon-faint)]'
+                            : point.hasProfitCaution
+                              ? 'text-[var(--color-amber-dark)] font-medium'
+                              : point.profitIsLoss
+                                ? 'text-[var(--color-loss-dark)] font-medium'
+                                : 'text-[var(--color-profit-dark)] font-medium'
                         }`}
                       >
                         {point.profitPaise !== null ? formatMoney(point.profitPaise) : '—'}

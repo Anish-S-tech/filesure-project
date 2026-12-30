@@ -223,18 +223,20 @@ function ChapterFolio({
               </p>
               <p
                 className={`mt-1 font-editorial text-[26px] font-medium leading-tight tabular-nums ${
-                  metrics.profit.status === 'available' && metrics.profit.cautions.length > 0
-                    ? 'text-[var(--color-amber)]'
-                    : metrics.profit.status === 'available' && metrics.profit.paise < 0
-                      ? 'text-[var(--color-loss)]'
-                      : 'text-[var(--color-profit)]'
+                  metrics.profit.status !== 'available'
+                    ? 'text-[var(--color-ink-faint)]'
+                    : metrics.profit.cautions.length > 0
+                      ? 'text-[var(--color-amber)]'
+                      : metrics.profit.paise < 0
+                        ? 'text-[var(--color-loss)]'
+                        : 'text-[var(--color-profit)]'
                 }`}
               >
                 {metrics.profit.status === 'available'
                   ? formatMoney(metrics.profit.paise)
                   : 'Not shown'}
               </p>
-              <p className="mt-1 text-[12px] text-[var(--color-ink-faint)] capitalize">
+              <p className="mt-1 text-[12px] text-[var(--color-ink-faint)] first-letter:uppercase">
                 {formatYearOverYear(metrics)}
               </p>
             </div>
@@ -263,6 +265,7 @@ function ChapterFolio({
           <button
             type="button"
             aria-expanded={showWorkings}
+            aria-controls={`workings-${financialYear.startYear}`}
             onClick={() => setShowWorkings((prev) => !prev)}
             className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--color-brand)] hover:text-[var(--color-brand-strong)] cursor-pointer surface-transition"
           >
@@ -274,7 +277,10 @@ function ChapterFolio({
           </button>
 
           {showWorkings && (
-            <dl className="mt-4 pt-4 border-t border-[var(--color-rule)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-[12.5px] leading-relaxed text-[var(--color-ink-muted)] animate-folio-reveal">
+            <dl
+              id={`workings-${financialYear.startYear}`}
+              className="mt-4 pt-4 border-t border-[var(--color-rule)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-[12.5px] leading-relaxed text-[var(--color-ink-muted)] animate-folio-reveal"
+            >
               <div>
                 <dt className="font-medium text-[var(--color-ink)]">Sales</dt>
                 <dd>
@@ -508,7 +514,7 @@ export function CompanyJourney({
     <section
       id="journey"
       aria-labelledby="journey-heading"
-      className="bg-[var(--color-canvas)] py-14 sm:py-18"
+      className="scroll-mt-14 bg-[var(--color-canvas)] py-14 sm:py-18"
     >
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--color-rule-strong)]">
@@ -574,16 +580,14 @@ export function CompanyJourney({
             {yearEntries.map((entry) => {
               const isSelected = entry === activeEntry
               const marker = markerStyle(entry)
-              const hasRev = entry.metrics?.revenue.status === 'available'
               const isFlagged = entry.findings.some((f) => f.code === 'unusual-figure')
               const isLoss =
                 entry.metrics?.profit.status === 'available' && entry.metrics.profit.paise < 0
+              const hasNonZeroRev =
+                entry.metrics?.revenue.status === 'available' && entry.metrics.revenue.paise !== 0
               const miniBarPx =
-                hasRev && entry.metrics?.revenue.status === 'available'
-                  ? Math.max(
-                      4,
-                      Math.round((Math.abs(entry.metrics.revenue.paise) / maxRevenue) * 28),
-                    )
+                hasNonZeroRev && entry.metrics?.revenue.status === 'available'
+                  ? Math.max(1.5, (Math.abs(entry.metrics.revenue.paise) / maxRevenue) * 36)
                   : 0
 
               return (
@@ -595,20 +599,24 @@ export function CompanyJourney({
                   className="relative z-10 flex flex-col items-center gap-2 group cursor-pointer px-1.5"
                 >
                   {/* Tiny sales silhouette above each node */}
-                  <span className="h-[28px] flex items-end" aria-hidden="true">
+                  <span className="h-[36px] flex items-end" aria-hidden="true">
                     {entry.metrics ? (
-                      <span
-                        className={`w-[5px] surface-transition ${
-                          isFlagged
-                            ? 'bg-[var(--color-amber-bright)]/65 border border-dashed border-[var(--color-amber-bright)]'
-                            : isLoss
-                              ? 'bg-[var(--color-loss)]/75'
-                              : isSelected
-                                ? 'bg-[var(--color-brand)]'
-                                : 'bg-[var(--color-ink)]/22 group-hover:bg-[var(--color-ink)]/55'
-                        }`}
-                        style={{ height: `${miniBarPx}px` }}
-                      />
+                      hasNonZeroRev ? (
+                        <span
+                          className={`w-[5px] surface-transition ${
+                            isFlagged
+                              ? 'bg-[var(--color-amber-bright)]/75 border border-dashed border-[var(--color-amber-bright)]'
+                              : isLoss
+                                ? 'bg-[var(--color-loss)]/75'
+                                : isSelected
+                                  ? 'bg-[var(--color-brand)]'
+                                  : 'bg-[var(--color-ink)]/22 group-hover:bg-[var(--color-ink)]/55'
+                          }`}
+                          style={{ height: `${miniBarPx}px` }}
+                        />
+                      ) : (
+                        <span className="w-[5px] h-0" />
+                      )
                     ) : (
                       <span className="w-[5px] h-[14px] border border-dashed border-[#768EA7]" />
                     )}
