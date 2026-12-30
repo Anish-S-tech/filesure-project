@@ -1,1 +1,177 @@
 @import 'tailwindcss';
+
+@theme {
+  /* 2+1 Editorial Font Pairing: Screen-native serif + Nordic journalism sans + tabular mono */
+  --font-display: 'Spectral', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Schibsted Grotesk', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Cool blue-grey gallery canvas (aligned with FileSure neutrals) */
+  --color-canvas: #f5f6f9;
+  --color-sheet: #ffffff;
+  --color-surface: #eef1f6;
+  --color-surface-deep: #e3eaf3;
+
+  /* Deep plum-black dark band (from FileSure tokens: --ink-900 / --ink-800 / --ink-700) */
+  --color-carbon: #160c20;
+  --color-carbon-elevated: #241433;
+  --color-carbon-rule: #33204a;
+  --color-carbon-ink: #ede7f2;
+  --color-carbon-muted: #a99bb8;
+  --color-carbon-faint: #9284a3;
+
+  /* Primary light-surface inks (aligned with FileSure --fg-strong #192839) */
+  --color-ink: #192839;
+  --color-ink-muted: #465362;
+  --color-ink-faint: #5c6776;
+
+  /* FileSure signature brand accent: Lavender / Iris / Orchid */
+  --color-brand: #864d94;
+  --color-brand-strong: #5b1a86;
+  --color-brand-wash: #f6eff8;
+  --color-brand-dark: #c77dd6;
+
+  /* Financial & verification semantics (strictly for data, always paired with shape/text) */
+  --color-profit: #166a43;
+  --color-profit-dark: #5dd09b;
+  --color-profit-wash: #ecfdf3;
+
+  --color-loss: #b42318;
+  --color-loss-dark: #ff8a7a;
+  --color-loss-wash: #fef2f2;
+
+  /* Secondary / warning ramp aligned with FileSure Rust (#A75707 / #FFF6ED) */
+  --color-amber: #9a5006;
+  --color-amber-bright: #c96a08;
+  --color-amber-dark: #f5b041;
+  --color-amber-wash: #fff6ed;
+
+  /* Structural hairlines (FileSure --border-faint #E3EAF3) */
+  --color-rule: #e3eaf3;
+  --color-rule-strong: #c8d2de;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+    font-feature-settings:
+      'kern' 1,
+      'liga' 1;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-editorial {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.surface-transition {
+  transition:
+    opacity 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+@keyframes folioReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawerSlide {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scrimFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-folio-reveal {
+  animation: folioReveal 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-slide {
+  animation: drawerSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scrim-fade {
+  animation: scrimFade 160ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
