@@ -1,7 +1,32 @@
+# Dependencies
 node_modules
+
+# Build output and caches
 dist
+*.tsbuildinfo
+.eslintcache
+
+# Test and coverage output
 coverage
 .playwright-mcp
+playwright-report
+test-results
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local settings
 *.local
+.claude/settings.local.json
+CLAUDE.local.md
+.vscode
+.idea
+
+# Logs and OS files
 *.log
 .DS_Store
+Thumbs.db
