@@ -327,7 +327,7 @@ export function AnnualSpineShelf({ timeline, selectedYear, onSelectYear }: Annua
           <span>Sales by year — select a bar</span>
           <span className="hidden sm:inline-flex items-center gap-1.5">
             <span className="w-2 h-2 bg-[var(--color-loss)] inline-block" aria-hidden="true" />
-            Loss
+            Loss-making year
           </span>
           <span className="hidden sm:inline-flex items-center gap-1.5">
             <span className="w-2 h-2 bg-[var(--color-brand)] inline-block" aria-hidden="true" />

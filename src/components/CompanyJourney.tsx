@@ -60,6 +60,123 @@ function formatYearOverYear(metrics: YearMetrics): string {
   return profitChange.movement.replaceAll('-', ' ')
 }
 
+function outlierFieldLabel(path: 'revenue' | 'profit'): string {
+  return path === 'revenue' ? 'Revenue' : 'Profit or loss'
+}
+
+function ConsolidatedOutlierNotice({
+  findings,
+  onInspectSource,
+}: {
+  findings: readonly Extract<Finding, { code: 'unusual-figure' }>[]
+  onInspectSource: (sourceIndex: number) => void
+}) {
+  const [showNotes, setShowNotes] = useState(false)
+  const first = findings[0]!
+  const directions = new Set(findings.map((f) => f.direction))
+  const sharedDirection = directions.size === 1 ? first.direction : null
+  const minRatio = Math.min(...findings.map((f) => f.thresholds.minimumRatio))
+  const sharedUnits = first.fittingUnits.filter((unit) =>
+    findings.every((f) => f.fittingUnits.includes(unit)),
+  )
+  const marginWithheld = findings.some((f) => f.withheld.includes('margin'))
+  const fieldNames = findings.map((f) => f.path).join(' and ')
+
+  const summaryParts: string[] = [
+    sharedDirection
+      ? `Both figures are at least ${minRatio}× ${sharedDirection} than in the nearest comparable years.`
+      : `Both figures are far out of line with the nearest comparable years.`,
+  ]
+  if (sharedUnits.length > 0) {
+    summaryParts.push(
+      `A unit mix-up (${sharedUnits.join(' or ')}) is one possibility — the figures could also be genuine.`,
+    )
+    if (!marginWithheld) {
+      summaryParts.push(
+        'The margin is still shown because the same unit mix-up would affect both equally, though it rests on unverified figures.',
+      )
+    }
+  } else {
+    summaryParts.push('A unit mix-up or a genuine change are both possible.')
+  }
+  summaryParts.push('Reported figures are unchanged and should be verified.')
+
+  return (
+    <div className="p-3.5 sm:p-4 border text-[13px] leading-relaxed bg-[var(--color-amber-wash)]/75 border-[var(--color-amber-bright)]/35 min-w-0">
+      <div className="flex items-start gap-2.5 min-w-0">
+        <AlertTriangle
+          className="w-4 h-4 text-[var(--color-amber)] shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <div className="space-y-1">
+            <p className="font-medium text-[var(--color-ink)] break-words">
+              Double-check the reported {fieldNames}
+            </p>
+            <p className="text-[var(--color-ink-muted)] break-words">{summaryParts.join(' ')}</p>
+          </div>
+
+          <ul className="divide-y divide-[var(--color-amber-bright)]/20 border-t border-[var(--color-amber-bright)]/25">
+            {findings.map((finding) => {
+              const uniqueUnits = finding.fittingUnits.filter((unit) => !sharedUnits.includes(unit))
+              return (
+                <li
+                  key={finding.path}
+                  className="py-2.5 last:pb-0 flex flex-col gap-1 text-[12px] text-[var(--color-ink-muted)] min-w-0"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <span className="font-medium text-[var(--color-ink)]">
+                      {outlierFieldLabel(finding.path)}
+                    </span>
+                    <span className="font-mono text-[11.5px] tabular-nums break-words">
+                      {finding.comparisons
+                        .map((c) => `vs. ${c.financialYear.label}: ${c.ratio.toFixed(1)}×`)
+                        .join(' · ')}
+                    </span>
+                  </div>
+                  {uniqueUnits.length > 0 && (
+                    <p className="break-words">
+                      Possible unit to check:{' '}
+                      <span className="font-medium text-[var(--color-ink)]">
+                        {uniqueUnits.join(' or ')}
+                      </span>
+                      .
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5">
+                    <span className="text-[11.5px] text-[var(--color-ink-faint)] capitalize">
+                      {finding.direction} than nearby · {finding.confidence} confidence
+                    </span>
+                    <SourceLinks sources={finding.sources} onInspect={onInspectSource} />
+                  </div>
+                  {showNotes && (
+                    <p className="pt-1 text-[12px] leading-relaxed text-[var(--color-ink-muted)] break-words">
+                      {finding.message}
+                    </p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+
+          <button
+            type="button"
+            aria-expanded={showNotes}
+            onClick={() => setShowNotes((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--color-amber)] hover:text-[var(--color-ink)] cursor-pointer surface-transition"
+          >
+            <span>{showNotes ? 'Hide individual notes' : 'Show individual finding notes'}</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 surface-transition ${showNotes ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function YearFindingNotice({
   finding,
   onInspectSource,
@@ -75,7 +192,7 @@ function YearFindingNotice({
 
   return (
     <div
-      className={`p-4 border text-[13px] leading-relaxed ${
+      className={`p-3.5 sm:p-4 border text-[13px] leading-relaxed min-w-0 ${
         isWarning
           ? 'bg-[var(--color-amber-wash)]/75 border-[var(--color-amber-bright)]/35'
           : isRevised
@@ -83,15 +200,15 @@ function YearFindingNotice({
             : 'bg-[var(--color-canvas)] border-[var(--color-rule)]'
       }`}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2.5 min-w-0">
         {isWarning && (
           <AlertTriangle
             className="w-4 h-4 text-[var(--color-amber)] shrink-0 mt-0.5"
             aria-hidden="true"
           />
         )}
-        <div className="min-w-0 space-y-1.5">
-          <p className="font-medium text-[var(--color-ink)]">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="font-medium text-[var(--color-ink)] break-words">
             {finding.code === 'unusual-figure'
               ? `Double-check the reported ${finding.path}`
               : finding.code === 'revised-filing'
@@ -100,16 +217,16 @@ function YearFindingNotice({
                   ? 'No accounts were supplied for this year'
                   : finding.code.replaceAll('-', ' ')}
           </p>
-          <p className="text-[var(--color-ink-muted)]">{finding.message}</p>
+          <p className="text-[var(--color-ink-muted)] break-words">{finding.message}</p>
           {finding.code === 'unusual-figure' && (
             <div className="text-[12px] text-[var(--color-ink-muted)] space-y-0.5 pt-0.5">
-              <p className="font-mono tabular-nums">
+              <p className="font-mono tabular-nums break-words">
                 {finding.comparisons
                   .map((c) => `vs. ${c.financialYear.label}: ${c.ratio.toFixed(1)}×`)
                   .join(' · ')}
               </p>
               {finding.fittingUnits.length > 0 && (
-                <p>
+                <p className="break-words">
                   Worth checking if a different unit was meant (we did not change it):{' '}
                   <span className="font-medium text-[var(--color-ink)]">
                     {finding.fittingUnits.join(' or ')}
@@ -157,9 +274,14 @@ function ChapterFolio({
       : null
   const hasUnusual = findings.some((finding) => finding.code === 'unusual-figure')
   const marker = markerStyle(entry)
+  const outlierFindings = findings.filter(
+    (finding): finding is Extract<Finding, { code: 'unusual-figure' }> =>
+      finding.code === 'unusual-figure',
+  )
+  const otherFindings = findings.filter((finding) => finding.code !== 'unusual-figure')
 
   return (
-    <article className="bg-[var(--color-sheet)] border border-[var(--color-rule)] p-5 sm:p-8 lg:p-9 animate-folio-reveal">
+    <article className="bg-[var(--color-sheet)] border border-[var(--color-rule)] p-4 sm:p-8 lg:p-9 animate-folio-reveal min-w-0">
       <div className="pb-5 border-b border-[var(--color-ink)]">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--color-ink-faint)] mb-3.5">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -394,7 +516,21 @@ function ChapterFolio({
       {/* Year findings */}
       {findings.length > 0 && (
         <div className="pt-5 space-y-3">
-          {findings.map((finding, idx) => (
+          {outlierFindings.length > 1 ? (
+            <ConsolidatedOutlierNotice
+              findings={outlierFindings}
+              onInspectSource={onInspectSource}
+            />
+          ) : (
+            outlierFindings.map((finding, idx) => (
+              <YearFindingNotice
+                key={`${finding.code}-${idx}`}
+                finding={finding}
+                onInspectSource={onInspectSource}
+              />
+            ))
+          )}
+          {otherFindings.map((finding, idx) => (
             <YearFindingNotice
               key={`${finding.code}-${idx}`}
               finding={finding}
@@ -794,7 +930,7 @@ export function CompanyJourney({
                 </button>
 
                 {isExpanded && (
-                  <div className="p-3 border-t border-[var(--color-rule)] bg-[var(--color-canvas)]/40">
+                  <div className="p-2 sm:p-3 border-t border-[var(--color-rule)] bg-[var(--color-canvas)]/40">
                     <ChapterFolio
                       entry={item}
                       prevLabel={null}

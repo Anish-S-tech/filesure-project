@@ -138,3 +138,56 @@ test('handles zero revenue honestly in the overview revenue chart', async () => 
   const zeroBtn = within(group).getByRole('button', { name: /FY 2023–24/i })
   expect(zeroBtn.querySelector('div[style*="height"]')).toBeNull()
 })
+
+test('renames overview chart legend to Loss-making year and summarizes overall journey', async () => {
+  mockFilingsFetch()
+  render(<App />)
+
+  await screen.findByRole('heading', { level: 2, name: 'Tarangini Packaging Private Limited' })
+
+  expect(screen.getByText('Loss-making year')).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      /From FY 2016–17 to FY 2024–25, reported sales grew from ₹18\.40 lakh to ₹11\.25 Cr/i,
+    ),
+  ).toBeInTheDocument()
+})
+
+test('consolidates repeated outlier warnings in FY 2023–24 while retaining individual findings and source links', async () => {
+  mockFilingsFetch()
+  render(<App />)
+
+  await screen.findByRole('heading', { level: 2, name: 'Tarangini Packaging Private Limited' })
+
+  const originalDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: vi.fn(),
+  })
+  try {
+    const group = screen.getByRole('group', { name: 'Select a year to read what happened' })
+    fireEvent.click(within(group).getByRole('button', { name: /FY 2023–24/i }))
+  } finally {
+    if (originalDescriptor) {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', originalDescriptor)
+    } else {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  }
+
+  const consolidatedHeadings = screen.getAllByText('Double-check the reported revenue and profit')
+  expect(consolidatedHeadings.length).toBeGreaterThanOrEqual(1)
+  expect(screen.queryByText('Double-check the reported revenue')).not.toBeInTheDocument()
+  expect(screen.queryByText('Double-check the reported profit')).not.toBeInTheDocument()
+
+  const toggle = screen.getAllByRole('button', { name: /Show individual finding notes/i })[0]!
+  fireEvent.click(toggle)
+
+  expect(screen.getAllByText(/Revenue is at least 20 times lower/i).length).toBeGreaterThanOrEqual(
+    1,
+  )
+  expect(
+    screen.getAllByText(/Profit or loss is at least 20 times lower/i).length,
+  ).toBeGreaterThanOrEqual(1)
+  expect(screen.getAllByRole('button', { name: 'S1239' }).length).toBeGreaterThanOrEqual(2)
+})

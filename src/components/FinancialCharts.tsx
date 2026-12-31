@@ -173,20 +173,20 @@ interface ChartLayout {
 function computeChartLayout(width: number, pointCount: number): ChartLayout {
   const safeCount = Math.max(pointCount, 1)
 
-  if (width > 0 && width < 360) {
+  if (width > 0 && width < 380) {
     return {
       isNarrow: true,
       isTiny: true,
       isMedium: false,
       xKey: 'shortLabel',
-      xAngle: -52,
-      xHeight: 58,
+      xAngle: -50,
+      xHeight: 62,
       xFontSize: 9.5,
-      xPad: 12,
-      yWidth: 58,
+      xPad: 10,
+      yWidth: 64,
       yFontSize: 9.5,
-      marginRight: 22,
-      marginLeft: 2,
+      marginRight: 16,
+      marginLeft: 4,
       marginBottom: 18,
     }
   }
@@ -196,48 +196,51 @@ function computeChartLayout(width: number, pointCount: number): ChartLayout {
       isTiny: false,
       isMedium: false,
       xKey: 'shortLabel',
-      xAngle: -42,
+      xAngle: -40,
       xHeight: 54,
       xFontSize: 10,
-      xPad: 16,
+      xPad: 14,
       yWidth: 64,
       yFontSize: 10,
-      marginRight: 26,
+      marginRight: 20,
       marginLeft: 4,
-      marginBottom: 18,
+      marginBottom: 16,
     }
   }
   if (width > 0 && width < 820) {
+    const plotWidth = Math.max(width - 90 - 6 - 24, 200)
+    const canUseFullLabel = plotWidth / safeCount >= 76
     return {
       isNarrow: false,
       isTiny: false,
       isMedium: true,
-      xKey: 'label',
-      xAngle: -35,
-      xHeight: 62,
+      xKey: canUseFullLabel ? 'label' : 'shortLabel',
+      xAngle: canUseFullLabel ? 0 : -28,
+      xHeight: canUseFullLabel ? 38 : 48,
       xFontSize: 10.5,
-      xPad: 24,
-      yWidth: 76,
+      xPad: Math.min(28, Math.max(16, Math.round(plotWidth / safeCount / 2))),
+      yWidth: 90,
       yFontSize: 10.5,
-      marginRight: 36,
-      marginLeft: 8,
-      marginBottom: 20,
+      marginRight: 24,
+      marginLeft: 6,
+      marginBottom: canUseFullLabel ? 12 : 16,
     }
   }
-  const plotWidth = Math.max(width - 84 - 8 - 44, 200)
-  const xPad = Math.min(44, Math.max(28, Math.round(plotWidth / safeCount / 2)))
+  const plotWidth = Math.max(width - 96 - 8 - 28, 200)
+  const canUseFullLabel = plotWidth / safeCount >= 78
+  const xPad = Math.min(44, Math.max(26, Math.round(plotWidth / safeCount / 2)))
   return {
     isNarrow: false,
     isTiny: false,
     isMedium: false,
-    xKey: 'label',
+    xKey: canUseFullLabel ? 'label' : 'shortLabel',
     xAngle: 0,
-    xHeight: 36,
+    xHeight: 38,
     xFontSize: 11,
     xPad,
-    yWidth: 84,
+    yWidth: 96,
     yFontSize: 11,
-    marginRight: 44,
+    marginRight: 28,
     marginLeft: 8,
     marginBottom: 12,
   }
@@ -292,7 +295,7 @@ function GapAreaLabel({ viewBox }: GapLabelProps) {
         x={cx}
         y={y + 18}
         textAnchor="middle"
-        fill="#D2C6E0"
+        fill="#E2D9EC"
         fontSize={10}
         fontFamily="IBM Plex Mono, monospace"
       >
@@ -307,7 +310,7 @@ function GapAreaLabel({ viewBox }: GapLabelProps) {
         x={cx}
         y={y + 16}
         textAnchor="middle"
-        fill="#D2C6E0"
+        fill="#E2D9EC"
         fontSize={9.5}
         fontFamily="IBM Plex Mono, monospace"
       >
@@ -327,7 +330,7 @@ function GapAreaLabel({ viewBox }: GapLabelProps) {
       y={cy}
       textAnchor="middle"
       dominantBaseline="central"
-      fill="#D2C6E0"
+      fill="#E2D9EC"
       fontSize={9.5}
       fontFamily="IBM Plex Mono, monospace"
       transform={`rotate(-90 ${cx} ${cy})`}
@@ -502,10 +505,11 @@ function RevenueDot({ cx, cy, payload, selectedYear, kind }: CustomDotProps) {
   )
 }
 
-function formatAxisMoney(value: number): string {
+function formatAxisMoney(value: number, compact = false): string {
   const rounded = Math.round(value)
   if (rounded === 0) return '₹0'
-  return formatMoney(rounded).replace(/\.00(?= )/, '')
+  const formatted = formatMoney(rounded).replace(/(\.\d*?[1-9])0+(?= )|\.00(?= )/, '$1')
+  return compact ? formatted.replace(' lakh', ' L') : formatted
 }
 
 function handleChartClick(
@@ -734,10 +738,10 @@ export function FinancialCharts({
 
               <div className="lg:col-span-9 min-w-0">
                 <p
-                  className="text-[11px] font-mono text-[var(--color-carbon-faint)] mb-1 pl-1"
+                  className="text-[11px] font-mono text-[var(--color-carbon-muted)] mb-1.5 pl-1"
                   aria-hidden="true"
                 >
-                  Amount (₹)
+                  Amount (₹){layout.isNarrow ? ' · L = lakh' : ''}
                 </p>
                 <div
                   ref={salesWrapRef}
@@ -781,20 +785,20 @@ export function FinancialCharts({
                           />
                         </pattern>
                       </defs>
-                      <CartesianGrid vertical={false} stroke="#321E47" />
+                      <CartesianGrid vertical={false} stroke="#3D2755" />
                       <XAxis
                         dataKey={xKey}
                         interval={0}
                         padding={{ left: layout.xPad, right: layout.xPad }}
-                        axisLine={{ stroke: '#5B4373' }}
+                        axisLine={{ stroke: '#6D5288' }}
                         tickLine={false}
                         angle={layout.xAngle}
                         textAnchor={layout.xAngle === 0 ? 'middle' : 'end'}
                         height={layout.xHeight}
-                        tickMargin={layout.isNarrow ? 6 : 8}
+                        tickMargin={layout.isNarrow ? 6 : 10}
                         tick={{
                           fontSize: layout.xFontSize,
-                          fill: '#C4B7D4',
+                          fill: '#E3DAEE',
                           fontFamily: 'IBM Plex Mono',
                         }}
                       />
@@ -802,11 +806,12 @@ export function FinancialCharts({
                         axisLine={false}
                         tickLine={false}
                         width={layout.yWidth}
+                        tickMargin={layout.isNarrow ? 6 : 10}
                         domain={hasNegativeRevenue ? ['auto', 'auto'] : [0, 'auto']}
-                        tickFormatter={formatAxisMoney}
+                        tickFormatter={(value: number) => formatAxisMoney(value, layout.isNarrow)}
                         tick={{
                           fontSize: layout.yFontSize,
-                          fill: '#A99BB8',
+                          fill: '#D5CBE2',
                           fontFamily: 'IBM Plex Mono',
                         }}
                       />
@@ -928,10 +933,10 @@ export function FinancialCharts({
 
               <div className="lg:col-span-9 min-w-0">
                 <p
-                  className="text-[11px] font-mono text-[var(--color-carbon-faint)] mb-1 pl-1 flex items-center justify-between gap-4"
+                  className="text-[11px] font-mono text-[var(--color-carbon-muted)] mb-1.5 pl-1 flex items-center justify-between gap-4"
                   aria-hidden="true"
                 >
-                  <span>Profit or loss (₹)</span>
+                  <span>Profit or loss (₹){layout.isNarrow ? ' · L = lakh' : ''}</span>
                   <span className="hidden sm:inline">Zero line = break-even</span>
                 </p>
                 <div
@@ -971,19 +976,19 @@ export function FinancialCharts({
                           />
                         </pattern>
                       </defs>
-                      <CartesianGrid vertical={false} stroke="#321E47" />
+                      <CartesianGrid vertical={false} stroke="#3D2755" />
                       <XAxis
                         dataKey={xKey}
                         interval={0}
-                        axisLine={{ stroke: '#5B4373' }}
+                        axisLine={{ stroke: '#6D5288' }}
                         tickLine={false}
                         angle={layout.xAngle}
                         textAnchor={layout.xAngle === 0 ? 'middle' : 'end'}
                         height={layout.xHeight}
-                        tickMargin={layout.isNarrow ? 6 : 8}
+                        tickMargin={layout.isNarrow ? 6 : 10}
                         tick={{
                           fontSize: layout.xFontSize,
-                          fill: '#C4B7D4',
+                          fill: '#E3DAEE',
                           fontFamily: 'IBM Plex Mono',
                         }}
                       />
@@ -991,14 +996,15 @@ export function FinancialCharts({
                         axisLine={false}
                         tickLine={false}
                         width={layout.yWidth}
+                        tickMargin={layout.isNarrow ? 6 : 10}
                         domain={[
                           (dataMin: number) => Math.min(0, dataMin),
                           (dataMax: number) => Math.max(0, dataMax),
                         ]}
-                        tickFormatter={formatAxisMoney}
+                        tickFormatter={(value: number) => formatAxisMoney(value, layout.isNarrow)}
                         tick={{
                           fontSize: layout.yFontSize,
-                          fill: '#A99BB8',
+                          fill: '#D5CBE2',
                           fontFamily: 'IBM Plex Mono',
                         }}
                       />
@@ -1110,7 +1116,7 @@ export function FinancialCharts({
             id="financials-panel-table"
             role="tabpanel"
             aria-labelledby="financials-tab-table"
-            className="overflow-x-auto pt-4"
+            className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pt-4"
           >
             <table className="w-full text-left border-collapse min-w-[760px]">
               <thead>

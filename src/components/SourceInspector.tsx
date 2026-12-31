@@ -318,7 +318,7 @@ function SourceInspectorPanel({
         className="relative z-10 w-full max-w-[560px] h-full bg-[var(--color-canvas)] border-l border-[var(--color-carbon)] flex flex-col animate-drawer-slide"
       >
         {/* Matte carbon header bar matching the Financial Observatory */}
-        <div className="px-6 py-4 bg-[var(--color-carbon)] text-white flex items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 bg-[var(--color-carbon)] text-white flex items-center justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <h2
               id="inspector-title"
@@ -349,7 +349,7 @@ function SourceInspectorPanel({
           role="tablist"
           aria-label="Inspector views"
           onKeyDown={handleTabKeyDown}
-          className="px-6 pt-3 border-b border-[var(--color-rule)] bg-[var(--color-sheet)] flex items-center gap-6 text-[13px] font-medium overflow-x-auto no-scrollbar"
+          className="px-4 sm:px-6 pt-3 border-b border-[var(--color-rule)] bg-[var(--color-sheet)] flex items-center gap-5 sm:gap-6 text-[13px] font-medium overflow-x-auto no-scrollbar"
         >
           {tabItems.map((item) => (
             <button
@@ -380,7 +380,7 @@ function SourceInspectorPanel({
           id={`inspector-panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`inspector-tab-${tab}`}
-          className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
+          className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-5 min-w-0"
         >
           {(tab === 'record' || tab === 'raw') && !currentRecord && (
             <p className="py-10 text-center text-[13.5px] text-[var(--color-ink-faint)]">
@@ -403,10 +403,10 @@ function SourceInspectorPanel({
                   {normalizedRows(currentRecord).map((row) => (
                     <div
                       key={row.label}
-                      className="py-3 grid grid-cols-3 gap-3 text-[13px] items-baseline"
+                      className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-0.5 sm:gap-3 text-[13px] items-baseline"
                     >
                       <dt className="text-[var(--color-ink-faint)]">{row.label}</dt>
-                      <dd className="col-span-2 font-mono text-[12.5px] text-[var(--color-ink)] break-words tabular-nums">
+                      <dd className="sm:col-span-2 font-mono text-[12.5px] text-[var(--color-ink)] break-words tabular-nums">
                         {row.value}
                       </dd>
                     </div>
@@ -536,7 +536,7 @@ function SourceInspectorPanel({
 
           {tab === 'file' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[12.5px] text-[var(--color-ink-muted)]">
                   Complete untouched source file (filings.json).
                 </p>

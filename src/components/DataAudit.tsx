@@ -232,7 +232,7 @@ export function DataAudit({ dataset, insights, onInspectSource }: DataAuditProps
             role="tablist"
             aria-label="Filter checks"
             onKeyDown={handleTabKeyDown}
-            className="flex items-center gap-5 overflow-x-auto no-scrollbar max-w-full shrink-0"
+            className="flex items-center gap-5 overflow-x-auto no-scrollbar max-w-full min-w-0 shrink-0"
           >
             {tabs.map((tab) => {
               const active = filter === tab.id
@@ -331,9 +331,9 @@ export function DataAudit({ dataset, insights, onInspectSource }: DataAuditProps
                     {isOpen && (
                       <div
                         id={`audit-detail-${item.id}`}
-                        className="pb-5 pt-1 pl-9 pr-3 sm:pl-11 space-y-2.5 animate-folio-reveal"
+                        className="pb-5 pt-1 pl-9 pr-3 sm:pl-11 space-y-2.5 animate-folio-reveal min-w-0"
                       >
-                        <p className="text-[14px] leading-[1.64] text-[var(--color-ink-muted)] max-w-[68ch]">
+                        <p className="text-[14px] leading-[1.64] text-[var(--color-ink-muted)] max-w-[68ch] break-words">
                           {item.description}
                         </p>
                         {item.detail && (

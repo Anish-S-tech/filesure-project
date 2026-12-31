@@ -63,8 +63,8 @@ function formatRupeesKept(percent: number): string {
   return `Kept ₹${abs.toFixed(2)} per ₹100 of sales`
 }
 
-/** Formats the latest-year headline in plain language without assuming positive profit. */
-function buildLatestLeadText(insights: Insights): string | null {
+/** Formats the opening summary to convey the overall journey and latest year strictly from processed data. */
+function buildLatestLeadText(dataset: ProcessedDataset, insights: Insights): string | null {
   const latest = insights.latest
   if (!latest) return null
 
@@ -91,9 +91,70 @@ function buildLatestLeadText(insights: Insights): string | null {
         : ` — losing ₹${Math.abs(margin).toFixed(2)} for every ₹100 sold`
       : ''
 
-  return `In ${latest.financialYear.label}, the business ${parts.join(' and ')}${marginClause}.${
+  const latestSentence = `In ${latest.financialYear.label}, the business ${parts.join(' and ')}${marginClause}.${
     isUncertain ? ' Please double-check these figures before relying on them.' : ''
   }`
+
+  const reliableRevenue = insights.years.flatMap((year) =>
+    year.revenue.status === 'available' && year.revenue.cautions.length === 0
+      ? [{ fy: year.financialYear, paise: year.revenue.paise }]
+      : [],
+  )
+  const firstReliable = reliableRevenue[0]
+  const lastReliable = reliableRevenue.at(-1)
+  const firstYear = insights.years[0]?.financialYear
+  const lastYear = insights.years.at(-1)?.financialYear
+
+  const lossYears = insights.years
+    .filter((y) => y.profit.status === 'available' && y.profit.paise < 0)
+    .map((y) => y.financialYear.label)
+  const missingRanges = dataset.findings
+    .filter((f) => f.code === 'missing-accounts')
+    .map((f) => (f.yearCount === 1 ? f.from.label : `${f.from.label} to ${f.to.label}`))
+  const flaggedLabels = insights.years
+    .filter((y) => y.findings.some((f) => f.code === 'unusual-figure'))
+    .map((y) => y.financialYear.label)
+
+  const formatShortList = (items: readonly string[]): string => {
+    if (items.length <= 1) return items[0] ?? ''
+    if (items.length === 2) return `${items[0]} and ${items[1]}`
+    return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+  }
+
+  const caveats: string[] = []
+  if (lossYears.length > 0) {
+    caveats.push(`losses in ${formatShortList(lossYears)}`)
+  }
+  if (missingRanges.length > 0) {
+    caveats.push(`missing accounts for ${formatShortList(missingRanges)}`)
+  }
+  if (flaggedLabels.length > 0) {
+    caveats.push(`figures to verify in ${formatShortList(flaggedLabels)}`)
+  }
+
+  let journeyLead: string | null = null
+  if (firstReliable && lastReliable && firstReliable.fy.startYear !== lastReliable.fy.startYear) {
+    const direction =
+      lastReliable.paise > firstReliable.paise
+        ? 'grew'
+        : lastReliable.paise < firstReliable.paise
+          ? 'fell'
+          : 'held steady'
+    const base =
+      direction === 'held steady'
+        ? `From ${firstReliable.fy.label} to ${lastReliable.fy.label}, reported sales held steady at ${formatMoney(lastReliable.paise)}`
+        : `From ${firstReliable.fy.label} to ${lastReliable.fy.label}, reported sales ${direction} from ${formatMoney(firstReliable.paise)} to ${formatMoney(lastReliable.paise)}`
+    journeyLead = `${base}${caveats.length > 0 ? `, alongside ${formatShortList(caveats)}` : ''}.`
+  } else if (
+    firstYear &&
+    lastYear &&
+    firstYear.startYear !== lastYear.startYear &&
+    caveats.length > 0
+  ) {
+    journeyLead = `Across filings from ${firstYear.label} to ${lastYear.label}, records show ${formatShortList(caveats)}.`
+  }
+
+  return journeyLead ? `${journeyLead} ${latestSentence}` : latestSentence
 }
 
 /**
@@ -294,17 +355,25 @@ export function ExecutiveBrief({
   ).length
   const rawTotal = dataset.records.length + dataset.rejected.length
 
-  const latestLeadText = useMemo(() => buildLatestLeadText(insights), [insights])
-  const latestClaimSources = useMemo(
-    () =>
-      latest
+  const latestLeadText = useMemo(() => buildLatestLeadText(dataset, insights), [dataset, insights])
+  const latestClaimSources = useMemo(() => {
+    const firstReliable = insights.years.find(
+      (y) => y.revenue.status === 'available' && y.revenue.cautions.length === 0,
+    )
+    return [
+      ...(firstReliable &&
+      firstReliable.revenue.status === 'available' &&
+      firstReliable.financialYear.startYear !== latest?.financialYear.startYear
+        ? firstReliable.revenue.sources
+        : []),
+      ...(latest
         ? [
             ...(latest.revenue.status === 'available' ? latest.revenue.sources : []),
             ...(latest.profit.status === 'available' ? latest.profit.sources : []),
           ]
-        : [],
-    [latest],
-  )
+        : []),
+    ]
+  }, [insights.years, latest])
   const beats = useMemo(() => buildStoryBeats(dataset, insights), [dataset, insights])
 
   const hasLatestCaution = latest
@@ -354,14 +423,14 @@ export function ExecutiveBrief({
               </h2>
 
               {latestLeadText && (
-                <p className="mt-4 font-editorial text-[18.5px] sm:text-[20.5px] leading-[1.42] text-[var(--color-ink-muted)] max-w-[48ch]">
+                <p className="mt-4 font-editorial text-[18px] sm:text-[19.5px] leading-[1.45] text-[var(--color-ink-muted)] max-w-[54ch]">
                   {latestLeadText}{' '}
                   {latestClaimSources.length > 0 && (
                     <span className="font-sans inline-flex align-baseline ml-0.5">
                       <SourceLinks
                         sources={latestClaimSources}
                         onInspect={onInspectSource}
-                        limit={1}
+                        limit={2}
                       />
                     </span>
                   )}
